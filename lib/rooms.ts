@@ -48,6 +48,8 @@ export const POSTCODE_RE = /^([A-Z]{1,2}[0-9][A-Z0-9]?)\s*([0-9][A-Z]{2})$/;
 export const titleCase = (t: string) => t.trim().replace(/\s+/g, ' ').toLowerCase().replace(/(^|[\s-])\w/g, (c) => c.toUpperCase());
 /** Only ever send people to a page on this site after logging in. */
 export const safePath = (p: string | undefined) => (p && /^\/(?![/\\])[^\\\s]*$/.test(p) ? p : '/account');
+/** Owner of the test adverts: they are kept out of search engines. Delete that account to remove them all. */
+export const SAMPLE_OWNER = '00000000-0000-4000-a000-000000000001';
 export const DAYS: Record<Room['days_available'], string> = { all: 'Seven days a week', weekdays: 'Monday to Friday only', weekends: 'Weekends only' };
 export const HOUSEHOLD_GENDER = { female: 'All women', male: 'All men', mixed: 'Mixed' } as const;
 export const HOUSEHOLD_JOB = { professional: 'Professionals', student: 'Students', mixed: 'Mixed' } as const;

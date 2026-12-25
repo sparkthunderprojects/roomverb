@@ -17,7 +17,7 @@ import { MapLazy } from '@/components/map-lazy';
 import { card } from '@/components/ui';
 import { liveRooms, type PublicRoom } from '@/lib/data';
 import { SITE_URL } from '@/lib/site';
-import { ADVERTISER, DAYS, HOUSEHOLD_GENDER, HOUSEHOLD_JOB, PROPERTY_TYPE, ROOM_TYPE, ageRange, availability, money, slugTown, weekly } from '@/lib/rooms';
+import { ADVERTISER, DAYS, HOUSEHOLD_GENDER, HOUSEHOLD_JOB, PROPERTY_TYPE, ROOM_TYPE, SAMPLE_OWNER, ageRange, availability, money, slugTown, weekly } from '@/lib/rooms';
 
 const getRoom = cache(async (id: string): Promise<PublicRoom | null> => {
   const all = await liveRooms();
@@ -32,6 +32,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     title: `${r.title}, ${r.town} ${r.outcode}`,
     description: `${ROOM_TYPE[r.room_type]} in ${r.town} for ${money(r.rent_pcm)} a month. ${r.description.slice(0, 120)}`,
     alternates: { canonical: `/rooms/${r.id}` },
+    ...(r.owner_id === SAMPLE_OWNER ? { robots: { index: false } } : {}),
     openGraph: r.cover_url ? { images: [r.cover_url] } : undefined,
   };
 }

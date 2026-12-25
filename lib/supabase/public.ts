@@ -13,6 +13,7 @@ const FRESH_MS = 30 * 24 * 3600_000;
 const STALE_MS = 90 * 24 * 3600_000;
 const ORIGIN_TIMEOUT_MS = 7000;
 const VERSION_KEY = '_cache/version';
+const GENERATION = '2'; // raise this to drop every cached answer on the next deploy
 
 type Entry = { at: number; status: number; headers: [string, string][]; body: string | null };
 const mem = new Map<string, Entry>();
@@ -63,7 +64,7 @@ async function cachedFetch(input: RequestInfo | URL, init?: RequestInit): Promis
   if (!imagesBucket()) return fetch(input, { ...init, cache: 'no-store' });
 
   const version = await dataVersion();
-  const key = `${version}/${await hash(`${req.method}|${req.url}|${req.headers.get('accept-profile') || ''}|${req.headers.get('prefer') || ''}|${req.headers.get('accept') || ''}`)}`;
+  const key = `${version}/${GENERATION}-${await hash(`${req.method}|${req.url}|${req.headers.get('accept-profile') || ''}|${req.headers.get('prefer') || ''}|${req.headers.get('accept') || ''}`)}`;
   const now = Date.now();
 
   // 1. this worker's memory
