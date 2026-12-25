@@ -8,15 +8,15 @@ import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { uploadImage, deleteImage } from '@/lib/upload';
 import { bumpPublicData } from '@/lib/revalidate';
 import { btn, card, field, label } from '@/components/ui';
-import { ADVERTISER, PROPERTY_TYPE, ROOM_TYPE, POSTCODE_RE, fiveWeeks, money, today } from '@/lib/rooms';
+import { ADVERTISER, DAYS, HOUSEHOLD_GENDER, HOUSEHOLD_JOB, PROPERTY_TYPE, ROOM_TYPE, POSTCODE_RE, fiveWeeks, money, today } from '@/lib/rooms';
 
 type Photo = { key: string; url: string; file?: File };
-const CHECKS: [string, string][] = [['bills_included', 'Bills included in the rent'], ['furnished', 'Furnished'], ['broadband', 'Broadband'], ['parking', 'Parking'], ['garden', 'Garden or terrace'], ['has_pets', 'Pets already live here'], ['couples_ok', 'Couples welcome'], ['smoking_ok', 'Smoking allowed'], ['pets_considered', 'Pets considered']];
+const CHECKS: [string, string][] = [['bills_included', 'Bills included in the rent'], ['furnished', 'Furnished'], ['broadband', 'Broadband'], ['parking', 'Parking'], ['garden', 'Garden or terrace'], ['has_pets', 'Pets already live here'], ['couples_ok', 'Couples welcome'], ['smoking_ok', 'Smoking allowed'], ['pets_considered', 'Pets considered'], ['living_room', 'Shared living room'], ['disabled_access', 'Disabled access'], ['vegetarian_preferred', 'Vegetarian or vegan home'], ['short_term', 'Short term let']];
 
 export function RoomForm({ id }: { id?: string }) {
   const user = useUser();
   const router = useRouter();
-  const [v, setV] = useState<Record<string, any>>({ advertiser_type: 'live_in_landlord', property_type: 'house', room_type: 'double', available_from: today(), furnished: true, broadband: true, preferred_occupation: 'any', preferred_gender: 'any' });
+  const [v, setV] = useState<Record<string, any>>({ advertiser_type: 'live_in_landlord', property_type: 'house', room_type: 'double', available_from: today(), furnished: true, broadband: true, preferred_occupation: 'any', preferred_gender: 'any', rooms_available: 1, days_available: 'all' });
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [removed, setRemoved] = useState<string[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'saving' | 'missing'>(id ? 'loading' : 'ready');
@@ -36,7 +36,7 @@ export function RoomForm({ id }: { id?: string }) {
 
   const set = (k: string, value: any) => setV((x) => ({ ...x, [k]: value }));
   const input = (k: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => <input id={k} className={field} value={v[k] ?? ''} onChange={(e) => set(k, e.target.value)} {...props} />;
-  const select = (k: string, options: [string, string][]) => <select id={k} className={field} value={v[k]} onChange={(e) => set(k, e.target.value)}>{options.map(([o, l]) => <option key={o} value={o}>{l}</option>)}</select>;
+  const select = (k: string, options: [string, string][]) => <select id={k} className={field} value={v[k] ?? ''} onChange={(e) => set(k, e.target.value)}>{options.map(([o, l]) => <option key={o} value={o}>{l}</option>)}</select>;
   const row = (k: string, text: string, el: React.ReactNode, hint?: string) => <div><label htmlFor={k} className={label}>{text}</label>{el}{hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}</div>;
   const num = (x: any) => (x === '' || x == null ? null : Math.round(Number(x)));
 
@@ -77,6 +77,10 @@ export function RoomForm({ id }: { id?: string }) {
       rent_pcm: num(v.rent_pcm), deposit: num(v.deposit), available_from: v.available_from, preferred_stay_months: num(v.preferred_stay_months),
       rooms_in_home: num(v.rooms_in_home), people_in_home: num(v.people_in_home),
       preferred_occupation: v.preferred_occupation, preferred_gender: shares ? v.preferred_gender : 'any',
+      rooms_available: num(v.rooms_available) || 1, max_stay_months: num(v.max_stay_months), days_available: v.days_available,
+      min_age: num(v.min_age), max_age: num(v.max_age),
+      household_gender: v.household_gender || null, household_occupation: v.household_occupation || null,
+      household_min_age: num(v.household_min_age), household_max_age: num(v.household_max_age),
       ...Object.fromEntries(CHECKS.map(([k]) => [k, !!v[k]])),
     };
     let roomId = id;
@@ -143,6 +147,9 @@ export function RoomForm({ id }: { id?: string }) {
           {row('rent_pcm', 'Rent per month (£)', input('rent_pcm', { type: 'number', required: true, min: 50, max: 10000 }), 'Show the real figure. Do not take higher offers.')}
           {row('deposit', 'Deposit (£)', input('deposit', { type: 'number', min: 0, max: 20000 }))}
           {row('preferred_stay_months', 'Hoping they stay (months)', input('preferred_stay_months', { type: 'number', min: 1, max: 36 }), 'A preference only, not a fixed term.')}
+          {row('max_stay_months', 'Longest stay (months)', input('max_stay_months', { type: 'number', min: 1, max: 36 }), 'Leave blank if open ended.')}
+          {row('rooms_available', 'Rooms available', input('rooms_available', { type: 'number', min: 1, max: 20 }))}
+          {row('days_available', 'Days available', select('days_available', Object.entries(DAYS)))}
         </div>
         {overDeposit && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">For a tenancy in England the deposit is usually capped at five weeks’ rent, which is {money(fiveWeeks(Number(v.rent_pcm)))} here.</p>}
         <div className="grid gap-2 sm:grid-cols-3">
@@ -151,6 +158,15 @@ export function RoomForm({ id }: { id?: string }) {
         <div className="grid gap-4 sm:grid-cols-2">
           {row('preferred_occupation', 'Preferred occupation', select('preferred_occupation', [['any', 'Anyone'], ['professional', 'Professionals'], ['student', 'Students']]))}
           {shares && row('preferred_gender', 'Preferred gender', select('preferred_gender', [['any', 'Anyone'], ['female', 'Women'], ['male', 'Men']]), 'Only for homes you share.')}
+          {row('min_age', 'Preferred age from (optional)', input('min_age', { type: 'number', min: 18, max: 99 }))}
+          {row('max_age', 'Preferred age to (optional)', input('max_age', { type: 'number', min: 18, max: 99 }))}
+        </div>
+        <p className="text-sm font-bold text-[#001f52]">Who lives there now (optional)</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {row('household_gender', 'Household', select('household_gender', [['', 'Not said'], ...Object.entries(HOUSEHOLD_GENDER)]))}
+          {row('household_occupation', 'Housemates are', select('household_occupation', [['', 'Not said'], ...Object.entries(HOUSEHOLD_JOB)]))}
+          {row('household_min_age', 'Youngest age', input('household_min_age', { type: 'number', min: 18, max: 99 }))}
+          {row('household_max_age', 'Oldest age', input('household_max_age', { type: 'number', min: 18, max: 99 }))}
         </div>
         {!lodger && <p className="text-xs text-slate-500">Letting in England to tenants: you cannot turn people away because they receive benefits or have children, or ask for more than one month’s rent in advance.</p>}
       </section>

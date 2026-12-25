@@ -19,7 +19,8 @@ const ways = [
 ] as const;
 
 export default async function HomePage() {
-  const latest = ((await liveRooms()) || []).slice(0, 6);
+  const all = (await liveRooms()) || [];
+  const latest = all.slice(0, 6);
   return (
     <div className="min-h-screen bg-slate-50">
       <Nav />
@@ -27,7 +28,7 @@ export default async function HomePage() {
         <div className="absolute inset-0 bg-gradient-to-b from-[#001f52]/80 via-[#001f52]/55 to-[#001f52]/45" aria-hidden />
         <div className="relative z-10 w-full">
         <h1 className="text-4xl font-extrabold tracking-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)] sm:text-5xl">Find your room. Find your people.</h1>
-        <p className="mx-auto mt-4 max-w-2xl text-lg text-white drop-shadow">Rooms to rent in house shares and flat shares across the UK.</p>
+        <p className="mx-auto mt-4 max-w-2xl text-lg text-white drop-shadow">Rooms to rent in house shares and flat shares across the UK.{all.length > 1 ? ` ${all.length.toLocaleString('en-GB')} rooms listed now.` : ''}</p>
         <form action="/rooms" method="get" className="mx-auto mt-8 flex max-w-2xl flex-col gap-2 rounded-2xl bg-white p-3 text-left shadow-xl sm:flex-row">
           <input name="q" placeholder="Town or postcode" aria-label="Town or postcode" className={`${field} flex-1`} />
           <select name="max" aria-label="Maximum rent" className={`${field} sm:w-44`} defaultValue="">
@@ -36,7 +37,8 @@ export default async function HomePage() {
           </select>
           <button className="rounded-lg bg-[#007cf0] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#0069cc]">Search rooms</button>
         </form>
-        <div className="mt-5 flex flex-wrap justify-center gap-2">
+        <p className="mt-3 flex justify-center gap-5 text-sm font-semibold"><Link href="/rooms" className="underline">All search filters</Link><Link href="/wanted" className="underline">Find a flatmate</Link></p>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
           {CITIES.map((c) => <Link key={c} href={`/rooms-to-rent/${slugTown(c)}`} className="rounded-full bg-[#001f52]/60 px-3.5 py-1.5 text-sm font-medium backdrop-blur hover:bg-[#001f52]/80">{c}</Link>)}
         </div>
         </div>

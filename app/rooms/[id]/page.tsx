@@ -11,11 +11,13 @@ import { Gallery } from '@/components/gallery';
 import { ContactBox } from '@/components/contact-box';
 import { ReportButton } from '@/components/report-button';
 import { SaveButton } from '@/components/save-button';
+import { ShareButton } from '@/components/share-button';
+import { RoomCard } from '@/components/room-card';
 import { MapLazy } from '@/components/map-lazy';
 import { card } from '@/components/ui';
 import { liveRooms, type PublicRoom } from '@/lib/data';
 import { SITE_URL } from '@/lib/site';
-import { ADVERTISER, PROPERTY_TYPE, ROOM_TYPE, availability, money, slugTown, weekly } from '@/lib/rooms';
+import { ADVERTISER, DAYS, HOUSEHOLD_GENDER, HOUSEHOLD_JOB, PROPERTY_TYPE, ROOM_TYPE, ageRange, availability, money, slugTown, weekly } from '@/lib/rooms';
 
 const getRoom = cache(async (id: string): Promise<PublicRoom | null> => {
   const all = await liveRooms();
@@ -41,10 +43,11 @@ export default async function RoomPage({ params }: { params: { id: string } }) {
   const images = [...r.room_images].sort((a, b) => a.position - b.position).map((i) => i.url);
   const yes = (v: boolean) => (v ? 'Yes' : 'No');
   const groups: [string, [string, string | number | null][]][] = [
-    ['The room', [['Room', ROOM_TYPE[r.room_type]], ['Available', availability(r.available_from).replace('Available ', '')], ['Furnished', yes(r.furnished)], ['Deposit', r.deposit == null ? 'Ask advertiser' : money(r.deposit)], ['Bills included', yes(r.bills_included)], ['Hoping you stay', r.preferred_stay_months ? `${r.preferred_stay_months}+ months` : null]]],
-    ['The home', [['Type', PROPERTY_TYPE[r.property_type]], ['Rooms in home', r.rooms_in_home], ['People living there', r.people_in_home], ['Broadband', yes(r.broadband)], ['Parking', yes(r.parking)], ['Garden or terrace', yes(r.garden)], ['Pets already there', yes(r.has_pets)]]],
-    ['Who it suits', [['Couples', yes(r.couples_ok)], ['Smoking', r.smoking_ok ? 'Allowed' : 'Not allowed'], ['Pets', r.pets_considered ? 'Considered' : 'No'], ['Occupation', r.preferred_occupation === 'any' ? 'Anyone' : r.preferred_occupation === 'student' ? 'Students preferred' : 'Professionals preferred'], ['Gender', r.preferred_gender === 'any' ? 'Anyone' : r.preferred_gender === 'female' ? 'Women preferred' : 'Men preferred']]],
+    ['The room', [['Room', ROOM_TYPE[r.room_type]], ['Available', availability(r.available_from).replace('Available ', '')], ['Furnished', yes(r.furnished)], ['Deposit', r.deposit == null ? 'Ask advertiser' : money(r.deposit)], ['Bills included', yes(r.bills_included)], ['Hoping you stay', r.preferred_stay_months ? `${r.preferred_stay_months}+ months` : null], ['Longest stay', r.max_stay_months ? `${r.max_stay_months} months` : null], ['Rooms available', r.rooms_available], ['Days', r.days_available === 'all' ? null : DAYS[r.days_available]], ['Short term', r.short_term ? 'Yes' : null]]],
+    ['The home', [['Type', PROPERTY_TYPE[r.property_type]], ['Rooms in home', r.rooms_in_home], ['People living there', r.people_in_home], ['Broadband', yes(r.broadband)], ['Parking', yes(r.parking)], ['Garden or terrace', yes(r.garden)], ['Pets already there', yes(r.has_pets)], ['Shared living room', yes(r.living_room)], ['Disabled access', yes(r.disabled_access)], ['Household', r.household_gender ? HOUSEHOLD_GENDER[r.household_gender] : null], ['Housemates are', r.household_occupation ? HOUSEHOLD_JOB[r.household_occupation] : null], ['Housemate ages', ageRange(r.household_min_age, r.household_max_age)]]],
+    ['Who it suits', [['Couples', yes(r.couples_ok)], ['Smoking', r.smoking_ok ? 'Allowed' : 'Not allowed'], ['Pets', r.pets_considered ? 'Considered' : 'No'], ['Occupation', r.preferred_occupation === 'any' ? 'Anyone' : r.preferred_occupation === 'student' ? 'Students preferred' : 'Professionals preferred'], ['Gender', r.preferred_gender === 'any' ? 'Anyone' : r.preferred_gender === 'female' ? 'Women preferred' : 'Men preferred'], ['Ages', ageRange(r.min_age, r.max_age)], ['Diet', r.vegetarian_preferred ? 'Vegetarian or vegan home' : null]]],
   ];
+  const others = ((await liveRooms()) || []).filter((o) => o.owner_id === r.owner_id && o.id !== r.id).slice(0, 4);
   const jsonLd = {
     '@context': 'https://schema.org', '@type': 'Room', name: r.title, description: r.description.slice(0, 300), url: `${SITE_URL}/rooms/${r.id}`,
     ...(images.length ? { image: images } : {}),
@@ -60,9 +63,9 @@ export default async function RoomPage({ params }: { params: { id: string } }) {
           <div>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <h1 className="text-2xl font-extrabold text-[#001f52] sm:text-3xl">{r.title}</h1>
-              <SaveButton roomId={r.id} withLabel />
+              <div className="flex gap-2"><ShareButton title={r.title} /><SaveButton roomId={r.id} withLabel /></div>
             </div>
-            <p className="mt-1 flex items-center gap-1 text-slate-500"><MapPin className="h-4 w-4" />{r.town}, {r.outcode}</p>
+            <p className="mt-1 flex items-center gap-1 text-slate-500"><MapPin className="h-4 w-4" />{r.town}, {r.outcode}<span className="ml-2 text-xs">Ad reference {r.ref}</span></p>
             <p className="mt-3 text-3xl font-extrabold text-[#001f52]">{money(r.rent_pcm)} <span className="text-base font-medium text-slate-500">pcm ({money(weekly(r.rent_pcm))} a week)</span></p>
           </div>
           <div className={`${card} p-5`}>
@@ -83,6 +86,12 @@ export default async function RoomPage({ params }: { params: { id: string } }) {
             <div>
               <h2 className="mb-2 text-lg font-bold text-[#001f52]">Approximate area</h2>
               <MapLazy area pins={[{ id: r.id, lat: r.latitude, lng: r.longitude, label: '', title: r.title }]} />
+            </div>
+          )}
+          {others.length > 0 && (
+            <div>
+              <h2 className="mb-2 text-lg font-bold text-[#001f52]">More from this advertiser</h2>
+              <div className="space-y-4">{others.map((o) => <RoomCard key={o.id} room={o} />)}</div>
             </div>
           )}
         </div>

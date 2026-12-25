@@ -19,7 +19,7 @@ export default async function WantedAdPage({ params }: { params: { id: string } 
   const name = ad.profiles?.display_name || 'this person';
   const rows: [string, string][] = [
     ['Looking in', ad.towns.join(', ')], ['Budget', `${money(ad.budget_pcm)} pcm`], ['Move from', ad.move_from <= today() ? 'Now' : shortDate(ad.move_from)],
-    ['Age', ad.age ? String(ad.age) : 'Not given'], ['Occupation', ad.occupation], ['Couple', ad.couple ? 'Yes' : 'No'], ['Smoker', ad.smoker ? 'Yes' : 'No'], ['Has pets', ad.has_pets ? 'Yes' : 'No'],
+    ['Age', ad.age ? String(ad.age) : 'Not given'], ['Occupation', ad.occupation], ['Couple', ad.couple ? 'Yes' : 'No'], ['Smoker', ad.smoker ? 'Yes' : 'No'], ['Has pets', ad.has_pets ? 'Yes' : 'No'], ['Gender', ad.gender === 'female' ? 'Woman' : ad.gender === 'male' ? 'Man' : 'Not given'], ['Would team up', ad.buddy_up ? 'Yes' : 'No'],
   ];
   return (
     <Shell>

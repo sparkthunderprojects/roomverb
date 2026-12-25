@@ -40,7 +40,7 @@ export function WantedForm({ id }: { id?: string }) {
     const ad = {
       title: String(v.title || '').trim(), about: String(v.about || '').trim(), towns,
       budget_pcm: Math.round(Number(v.budget_pcm)), move_from: v.move_from, age: v.age ? Math.round(Number(v.age)) : null,
-      occupation: v.occupation, couple: !!v.couple, smoker: !!v.smoker, has_pets: !!v.has_pets,
+      occupation: v.occupation, couple: !!v.couple, smoker: !!v.smoker, has_pets: !!v.has_pets, gender: v.gender || null, buddy_up: !!v.buddy_up,
     };
     const sb = createSupabaseBrowserClient();
     const { error } = id ? await sb.from('wanted').update(ad).eq('id', id) : await sb.from('wanted').insert(ad);
@@ -65,8 +65,12 @@ export function WantedForm({ id }: { id?: string }) {
           <label htmlFor="occupation" className={label}>Occupation</label>
           <select id="occupation" className={field} value={v.occupation} onChange={(e) => set('occupation', e.target.value)}><option value="professional">Professional</option><option value="student">Student</option><option value="other">Other</option></select>
         </div>
+        <div>
+          <label htmlFor="gender" className={label}>Gender (optional)</label>
+          <select id="gender" className={field} value={v.gender ?? ''} onChange={(e) => set('gender', e.target.value)}><option value="">Not said</option><option value="female">Woman</option><option value="male">Man</option></select>
+        </div>
         <div className="flex flex-wrap gap-5">
-          {([['couple', 'We are a couple'], ['smoker', 'I smoke'], ['has_pets', 'I have a pet']] as const).map(([k, l]) => <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!v[k]} onChange={(e) => set(k, e.target.checked)} className="h-4 w-4 accent-[#007cf0]" />{l}</label>)}
+          {([['couple', 'We are a couple'], ['smoker', 'I smoke'], ['has_pets', 'I have a pet'], ['buddy_up', 'Happy to team up with others and rent a whole place']] as const).map(([k, l]) => <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!v[k]} onChange={(e) => set(k, e.target.checked)} className="h-4 w-4 accent-[#007cf0]" />{l}</label>)}
         </div>
         {input('title', 'Advert title', { required: true, minLength: 8, maxLength: 90, placeholder: 'Nurse looking for a quiet double room' })}
         <div>
