@@ -1,5 +1,6 @@
 import { OUTCODE_RE, POSTCODE_RE, UNIVERSITIES, slugTown } from '@/lib/rooms';
 import { liveRooms, type PublicRoom } from '@/lib/data';
+import { parsePoly, pointInPoly } from '@/lib/geo';
 
 export type Params = Record<string, string | string[] | undefined>;
 export const one = (p: Params, k: string) => { const v = p[k]; return (Array.isArray(v) ? v[0] : v)?.trim() || ''; };
@@ -39,15 +40,25 @@ function miles(a: { lat: number; lng: number }, lat: number, lng: number) {
   return 7918 * Math.asin(Math.sqrt(h));
 }
 
-export function paginate(list: PublicRoom[], p: Params) {
-  const page = Math.max(1, Math.min(500, Math.floor(Number(one(p, 'page')) || 1)));
-  return { rooms: list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: list.length, page, failed: false };
-}
+/** The most results sent to the browser for one search. */
+export const MAX_RESULTS = 600;
+const NOT_COUNTED = ['min', 'max', 'type', 'page'];
 
-export async function searchRooms(p: Params) {
+/** Everything the results page needs, all worked out from the cached snapshot. */
+export async function searchPage(p: Params) {
   const data = await liveRooms();
-  if (!data) return { rooms: [] as PublicRoom[], total: 0, page: 1, failed: true };
-  return paginate(await filterRooms(data, p), p);
+  if (!data) return { rooms: [] as PublicRoom[], total: 0, failed: true, facets: [] as [number, string][], areas: [] as [string, number][] };
+  const found = await filterRooms(data, p);
+  // rent and room size of everything matching the OTHER filters, for the counts beside each option
+  const others = await filterRooms(data, Object.fromEntries(Object.entries(p).filter(([k]) => !NOT_COUNTED.includes(k))));
+  const towns = data.reduce((m, r) => m.set(r.town, (m.get(r.town) || 0) + 1), new Map<string, number>());
+  return {
+    rooms: found.slice(0, MAX_RESULTS).map((r) => (r.description.length > 700 ? { ...r, description: `${r.description.slice(0, 700)}…` } : r)),
+    total: found.length,
+    failed: false,
+    facets: others.map((r) => [r.rent_pcm, r.room_type] as [number, string]),
+    areas: Array.from(towns).sort((a, b) => b[1] - a[1]).slice(0, 14),
+  };
 }
 
 export async function filterRooms(data: PublicRoom[], p: Params) {
@@ -57,8 +68,13 @@ export async function filterRooms(data: PublicRoom[], p: Params) {
   const radius = Math.min(Number(one(p, 'radius')) || (uni ? 3 : 0), 40);
   // a 6 digit number is an advert reference
   if (!uni && /^\d{6,}$/.test(where)) return list.filter((r) => String(r.ref) === where);
-  if (where) {
-    const at = radius > 0 ? await locate(where) : null;
+  const poly = parsePoly(one(p, 'poly'));
+  if (poly) {
+    list = list.filter((r) => r.latitude != null && r.longitude != null && pointInPoly(r.latitude, r.longitude, poly));
+  } else if (where) {
+    // a picked suggestion carries its position, which tells same-named towns apart
+    const lat = Number(one(p, 'lat')), lng = Number(one(p, 'lng'));
+    const at = radius > 0 ? (lat && lng ? { lat, lng } : await locate(where)) : null;
     const up = where.toUpperCase().replace(/\s+/g, ' ');
     const pc = up.match(POSTCODE_RE);
     if (at) list = list.filter((r) => r.latitude != null && r.longitude != null && miles(at, r.latitude, r.longitude) <= radius);

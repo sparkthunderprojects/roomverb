@@ -15,3 +15,9 @@ body { @apply bg-slate-50 text-slate-900 antialiased; }
 }
 .rv-pin:hover { background: #007cf0; }
 .leaflet-container { font-family: inherit; }
+.rv-pin.rv-active { background: #007cf0; transform: translate(-50%, -50%) scale(1.12); }
+.rv-pin.rv-selected { background: #7c3aed; transform: translate(-50%, -50%) scale(1.15); }
+.rv-measure-dot { width: 10px; height: 10px; border-radius: 9999px; background: #fff; border: 3px solid #001f52; }
+.rv-tiles-light { filter: grayscale(0.85) contrast(0.92) brightness(1.06); }
+.rv-tiles-soft { filter: saturate(0.5) contrast(0.88) brightness(1.07); }
+.rv-place-pin { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 9999px; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); cursor: pointer; }
