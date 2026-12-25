@@ -1,0 +1,17 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { --radius: 0.5rem; }
+body { @apply bg-slate-50 text-slate-900 antialiased; }
+* { border-color: #e5e7eb; }
+
+/* Roomverb map pins */
+.rv-pin-wrap { background: transparent !important; border: 0 !important; }
+.rv-pin {
+  display: inline-block; transform: translate(-50%, -50%); white-space: nowrap; border-radius: 9999px; padding: 4px 10px;
+  font-size: 12px; font-weight: 800; line-height: 1.2; background: #001f52; color: #fff; border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(0,0,0,.35); cursor: pointer;
+}
+.rv-pin:hover { background: #007cf0; }
+.leaflet-container { font-family: inherit; }

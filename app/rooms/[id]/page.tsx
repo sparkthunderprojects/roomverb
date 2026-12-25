@@ -1,0 +1,99 @@
+export const runtime = 'edge';
+export const dynamic = 'force-dynamic';
+
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { cache } from 'react';
+import { MapPin } from 'lucide-react';
+import { Shell } from '@/components/shell';
+import { Gallery } from '@/components/gallery';
+import { ContactBox } from '@/components/contact-box';
+import { ReportButton } from '@/components/report-button';
+import { SaveButton } from '@/components/save-button';
+import { MapLazy } from '@/components/map-lazy';
+import { card } from '@/components/ui';
+import { liveRooms, type PublicRoom } from '@/lib/data';
+import { SITE_URL } from '@/lib/site';
+import { ADVERTISER, PROPERTY_TYPE, ROOM_TYPE, availability, money, slugTown, weekly } from '@/lib/rooms';
+
+const getRoom = cache(async (id: string): Promise<PublicRoom | null> => {
+  const all = await liveRooms();
+  if (!all) throw new Error('Room is temporarily unavailable');
+  return all.find((r) => r.id === id) || null;
+});
+
+export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+  const r = await getRoom(params.id);
+  if (!r) return { title: 'Room not available', robots: { index: false } };
+  return {
+    title: `${r.title}, ${r.town} ${r.outcode}`,
+    description: `${ROOM_TYPE[r.room_type]} in ${r.town} for ${money(r.rent_pcm)} a month. ${r.description.slice(0, 120)}`,
+    alternates: { canonical: `/rooms/${r.id}` },
+    openGraph: r.cover_url ? { images: [r.cover_url] } : undefined,
+  };
+}
+
+export default async function RoomPage({ params }: { params: { id: string } }) {
+  const r = await getRoom(params.id);
+  if (!r) notFound();
+  const name = r.profiles?.display_name || 'the advertiser';
+  const images = [...r.room_images].sort((a, b) => a.position - b.position).map((i) => i.url);
+  const yes = (v: boolean) => (v ? 'Yes' : 'No');
+  const groups: [string, [string, string | number | null][]][] = [
+    ['The room', [['Room', ROOM_TYPE[r.room_type]], ['Available', availability(r.available_from).replace('Available ', '')], ['Furnished', yes(r.furnished)], ['Deposit', r.deposit == null ? 'Ask advertiser' : money(r.deposit)], ['Bills included', yes(r.bills_included)], ['Hoping you stay', r.preferred_stay_months ? `${r.preferred_stay_months}+ months` : null]]],
+    ['The home', [['Type', PROPERTY_TYPE[r.property_type]], ['Rooms in home', r.rooms_in_home], ['People living there', r.people_in_home], ['Broadband', yes(r.broadband)], ['Parking', yes(r.parking)], ['Garden or terrace', yes(r.garden)], ['Pets already there', yes(r.has_pets)]]],
+    ['Who it suits', [['Couples', yes(r.couples_ok)], ['Smoking', r.smoking_ok ? 'Allowed' : 'Not allowed'], ['Pets', r.pets_considered ? 'Considered' : 'No'], ['Occupation', r.preferred_occupation === 'any' ? 'Anyone' : r.preferred_occupation === 'student' ? 'Students preferred' : 'Professionals preferred'], ['Gender', r.preferred_gender === 'any' ? 'Anyone' : r.preferred_gender === 'female' ? 'Women preferred' : 'Men preferred']]],
+  ];
+  const jsonLd = {
+    '@context': 'https://schema.org', '@type': 'Room', name: r.title, description: r.description.slice(0, 300), url: `${SITE_URL}/rooms/${r.id}`,
+    ...(images.length ? { image: images } : {}),
+    address: { '@type': 'PostalAddress', addressLocality: r.town, postalCode: r.outcode, addressCountry: 'GB' },
+  };
+  return (
+    <Shell>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      <nav className="mb-4 text-sm text-slate-500"><Link href="/rooms" className="hover:underline">Rooms</Link> / <Link href={`/rooms-to-rent/${slugTown(r.town)}`} className="hover:underline">{r.town}</Link></nav>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="space-y-6">
+          <Gallery images={images} alt={r.title} />
+          <div>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <h1 className="text-2xl font-extrabold text-[#001f52] sm:text-3xl">{r.title}</h1>
+              <SaveButton roomId={r.id} withLabel />
+            </div>
+            <p className="mt-1 flex items-center gap-1 text-slate-500"><MapPin className="h-4 w-4" />{r.town}, {r.outcode}</p>
+            <p className="mt-3 text-3xl font-extrabold text-[#001f52]">{money(r.rent_pcm)} <span className="text-base font-medium text-slate-500">pcm ({money(weekly(r.rent_pcm))} a week)</span></p>
+          </div>
+          <div className={`${card} p-5`}>
+            <h2 className="mb-2 text-lg font-bold text-[#001f52]">About this room</h2>
+            <p className="whitespace-pre-line leading-relaxed text-slate-700">{r.description}</p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {groups.map(([title, rows]) => (
+              <div key={title} className={`${card} p-5`}>
+                <h2 className="mb-2 font-bold text-[#001f52]">{title}</h2>
+                <dl className="space-y-1.5 text-sm">
+                  {rows.filter(([, v]) => v != null).map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-slate-500">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}
+                </dl>
+              </div>
+            ))}
+          </div>
+          {r.latitude != null && r.longitude != null && (
+            <div>
+              <h2 className="mb-2 text-lg font-bold text-[#001f52]">Approximate area</h2>
+              <MapLazy area pins={[{ id: r.id, lat: r.latitude, lng: r.longitude, label: '', title: r.title }]} />
+            </div>
+          )}
+        </div>
+        <aside className="space-y-4">
+          <div className="lg:sticky lg:top-24">
+            <p className="mb-2 text-sm text-slate-600">Advertised by <strong>{name}</strong>, {ADVERTISER[r.advertiser_type].toLowerCase()}</p>
+            <ContactBox roomId={r.id} ownerId={r.owner_id} name={name} />
+            <div className="mt-3"><ReportButton roomId={r.id} /></div>
+          </div>
+        </aside>
+      </div>
+    </Shell>
+  );
+}
